@@ -1,9 +1,9 @@
 ---
-name: mtg-crossover-proxy-kit
-description: Build print-ready Magic: The Gathering proxy cards that put a picture from a cartoon, anime or film on a real Magic card. Use the official card image for the frame, fonts and rules text, swap only the art window, write the new name in Beleren. Includes a picture picker, a card review page and 9-up print sheets.
+name: custom-mtg-card-creator
+description: Build print-ready custom Magic: The Gathering cards that put a picture from a cartoon, anime or film on a real Magic card. Use the official card image for the frame, fonts and rules text, swap only the art window, write the new name in Beleren. Includes a picture picker with upload, a card review page and 9-up print sheets.
 ---
 
-# MTG crossover proxy kit
+# Custom MTG card creator
 
 Make a 100-card deck of "crossover" proxies: each card shows a character or place
 from a show you like, on the exact frame, fonts and rules text of a real Magic card.
@@ -140,3 +140,5 @@ Keep the real Magic card fixed. Only the show side changes.
 - Art window aspect inside a real frame is about 1.9-2.0, not 1.5.
 
 See `TODO.md` for known problems and workarounds.
+
+Repo: https://github.com/Thenewchicken55/custom-mtg-card-creator-skill

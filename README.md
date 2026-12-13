@@ -1,7 +1,9 @@
-# MTG crossover proxy kit
+# Custom MTG card creator
 
-Tools that turn a deck list into print-ready Magic proxies, where every card keeps
-its real frame, fonts and rules text and shows a picture from a show instead.
+Tools that turn a deck list into print-ready custom Magic cards, where every card
+keeps its real frame, fonts and rules text and shows a picture from a show instead.
+
+https://github.com/Thenewchicken55/custom-mtg-card-creator-skill
 
 Start with [SKILL.md](SKILL.md). Known problems and fixes are in [TODO.md](TODO.md).
 
