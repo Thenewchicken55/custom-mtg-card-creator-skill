@@ -36,19 +36,24 @@ Personal and playgroup use only. Do not sell the cards.
    time, all candidates as thumbnails, a click or a key 1-9 picks one, "Get more
    pictures" pulls more, "Upload your own picture" adds a local file.
    Choices go to `art/picks.json`.
-3b. **Fix a card** - `scripts/adjust_cards.py 8803` is the page the user works
-   in: it shows the card with its real frame, the candidate pictures as
-   thumbnails, an upload button, and drag + wheel scaling. "Save and rebuild"
-   writes the pick to `art/picks.json` and `x`, `y`, `zoom` to
-   `data/framing.json`, then rebuilds that card. "Full art" / "Art window"
-   switches the look and writes `data/styles.json`.
+3b. **The studio** - `scripts/studio.py 8800` is the one page the user works in.
+   It has three parts:
+   - **Fix a card**: the card with its real frame, the candidate pictures as
+     thumbnails, an upload button, "Get more pictures", drag + wheel scaling.
+     "Save and rebuild" writes the pick to `art/picks.json` and `x`, `y`, `zoom`
+     to `data/framing.json`, then rebuilds that card. "Full art" / "Art window"
+     switches the look and writes `data/styles.json`.
+   - **All cards**: the deck as a grid; click a card to work on it.
+   - **Notes**: a text box per card, saved to `data/review.json`.
+   The single-page tools (`pick_images.py`, `review_cards.py`,
+   `adjust_cards.py`, `crop_cards.py`) still work on their own ports.
 4. **Build** - `scripts/build_real_cards.py --all` writes 745 x 1040 px PNG at
    300 DPI to `out/card_review/`.
 5. **Review** - `scripts/review_cards.py 8801` serves a page with one finished
    card at a time, a note box per card, and style buttons that rebuild the card
    you are looking at. Notes go to `data/review.json`, style choices to
    `data/styles.json`.
-   All the pages start together with `./start_pages.sh`.
+   `./start_pages.sh` starts the studio and keeps it running.
 6. **Print** - `scripts/impose.py` makes 9-up US-Letter sheets, 63 x 88 mm per
    card, with cut marks. Print at 100 %, no "fit to page".
 
@@ -103,7 +108,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python scripts/pick_images.py 8800                         # pick
 .venv/bin/python scripts/build_real_cards.py --all                   # build
 .venv/bin/python scripts/review_cards.py 8801                        # review
-.venv/bin/python scripts/adjust_cards.py 8803                        # fix a card
+.venv/bin/python scripts/studio.py 8800                               # one site
 .venv/bin/python scripts/impose.py                                   # print sheets
 ```
 
