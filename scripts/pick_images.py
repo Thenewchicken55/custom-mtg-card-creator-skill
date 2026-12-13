@@ -257,8 +257,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
+        raw_body = self.rfile.read(length) if length else b""
         try:
-            payload = json.loads(self.rfile.read(length) or b"{}")
+            payload = json.loads(raw_body or b"{}")
         except Exception:
             payload = {}
 
@@ -277,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
                 n = int((q.get("n") or ["0"])[0])
             except ValueError:
                 n = 0
-            raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            raw = raw_body
             if not n or len(raw) < 4096:
                 self._json({"ok": False, "error": "no picture"}, 400)
                 return
