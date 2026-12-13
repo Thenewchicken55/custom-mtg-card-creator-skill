@@ -516,16 +516,45 @@ def build(card, picks, style="window"):
     return img, "ok (match %.1f)" % diff
 
 
+def rounded_mask(size, radius, feather=2):
+    """Soft rounded rectangle, for panels that sit on top of the picture."""
+    mask = Image.new("L", size, 0)
+    d = ImageDraw.Draw(mask)
+    d.rounded_rectangle([0, 0, size[0] - 1, size[1] - 1], radius=radius, fill=255)
+    if feather:
+        mask = mask.filter(ImageFilter.GaussianBlur(feather))
+    return mask
+
+
+def text_panel(orig, box):
+    """Where the rules text box sits: a little wider than the art window."""
+    w_img, h_img = orig.size
+    x0, y0, x1, y1 = box[0], box[1], box[2], box[3]
+    m = int(w_img * 0.012)
+    px0, px1 = max(0, x0 - m), min(w_img, x1 + m)
+    py0 = min(h_img - 40, y1 + int(w_img * 0.006))
+    py1 = h_img - int(w_img * 0.028)
+    return px0, py0, px1, py1   # left, top, right, bottom
+
+
 def full_art_card(orig, box, display_name, real_name, art, card_index=None):
     """Picture over the whole card, real text box and mana symbols kept."""
     w_img, h_img = orig.size
     x0, y0, x1, y1, _ = box
     img = orig.copy()
+    # the picture covers the whole card; the text box sits on top of it
     place_art(img, w_img, h_img, art, card_index)
     draw_title(img, orig, display_name, y0, full=True)
-    strip_top = min(h_img - 40, y1 + int(w_img * 0.006))
-    img.paste(orig.crop((0, strip_top, w_img, h_img)), (0, strip_top))
-    draw_identity(img, (x0, y0, x1, strip_top - int(w_img * 0.004)), real_name)
+    px0, py0, px1, py1 = text_panel(orig, box)
+    panel = orig.crop((px0, py0, px1, py1))
+    under = img.crop((px0, py0, px1, py1))
+    # darken the picture behind the box, so the text stays easy to read
+    under = Image.eval(under, lambda v: int(v * 0.45))
+    blended = Image.blend(under, panel, 0.94)
+    img.paste(blended, (px0, py0),
+              rounded_mask((px1 - px0, py1 - py0), int(w_img * 0.020), 2))
+    img.paste(orig.crop((0, py1, w_img, h_img)), (0, py1))
+    draw_identity(img, (x0, y0, x1, py0 - int(w_img * 0.004)), real_name)
     return img
 
 

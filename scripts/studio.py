@@ -92,8 +92,10 @@ def geometry(n):
         art = os.path.join(VAR_DIR, "%03d" % n, "%02d.jpg" % v)
         art = Image.open(art).convert("RGB") if os.path.exists(art) else brc.art_crop(card)
         style = brc.choose_style(card, art, box, h, styles)
+    panel = brc.text_panel(orig, box)
     g = {"n": n, "w": w, "h": h, "box": list(box[:4]), "style": style,
          "bar_top": bar_top, "bar_bottom": bar_bottom, "strip_top": strip_top,
+         "panel": list(panel),
          "name": card["display_name"], "real": card["scryfall"]["name"]}
     GEOM[n] = g
     return g
@@ -115,7 +117,8 @@ def overlay(n):
     d = ImageDraw.Draw(alpha)
     if g["style"] == "full":
         d.rectangle([0, 0, w, max(0, g["bar_top"])], fill=0)
-        d.rectangle([0, g["bar_bottom"], w, g["strip_top"]], fill=0)
+        d.rectangle([0, g["bar_bottom"], w, g["panel"][3]], fill=0)
+        d.rectangle(g["panel"], fill=240)   # the box sits on the picture
     else:
         x0, y0, x1, y1 = g["box"]
         d.rectangle([x0, y0, x1, y1], fill=0)
@@ -276,7 +279,7 @@ footer{position:sticky;bottom:0;background:#fffdf8;border-top:1px solid var(--li
 const $ = (id) => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
 let cards = [], i = 0, geo = null, pic = null, ov = null;
-let W = 745, H = 1040, box = [0,0,745,1040], full = true, variant = 1;
+let W = 745, H = 1040, box = [0,0,745,1040], full = true, variant = 1, Fh = 1040;
 let f = {x:0.5, y:0.3, zoom:1};
 
 const pad = (n) => String(n).padStart(3,'0');
@@ -296,6 +299,7 @@ async function open(){
   const c = cards[i];
   geo = await (await fetch('/geom?n=' + c.index)).json();
   W = geo.w; H = geo.h; box = geo.box; full = geo.style === 'full';
+  Fh = geo.full_h || H;
   f = {x: geo.x, y: geo.y, zoom: geo.zoom};
   variant = geo.variant;
   cv.width = W; cv.height = H;
@@ -351,7 +355,7 @@ function choose(v){
 }
 
 function target(){
-  return full ? [0, 0, W, H] : box;
+  return full ? [0, 0, W, Fh] : box;
 }
 
 function draw(){
@@ -565,6 +569,7 @@ class Handler(BaseHTTPRequestHandler):
             x, y, zoom = current_frame(n, g)
             g["x"], g["y"], g["zoom"] = x, y, zoom
             g["variant"] = int(load_json(PICKS).get(str(n), 1))
+            g["full_h"] = g["h"]
             self._json(g)
         elif path == "/overlay":
             self._file(overlay(n), "image/png")

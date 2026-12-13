@@ -24,6 +24,17 @@ background over the new bar fill.
 - Never keep a card whose score is above about 8; the art will sit over the rules
   text.
 
+**Full art hid the bottom of the picture.** The first version filled the whole
+card with the picture and then pasted the original text box back, opaque, over
+the bottom 45 %. It looked like the picture was cut off at the box.
+- Fixed: the picture now runs under the whole card and the box is an inset panel
+  on top of it, with soft corners, so the art shows around it and a little
+  through it.
+
+**Panel corners swapped.** `text_panel()` returns `left, top, right, bottom`.
+Unpacking it as `px0, px1, py0, py1` gives an empty crop and the panel silently
+disappears. Check the order when you touch it.
+
 **The picture will not move up or down.** A picture that is wider than the card
 fills the card's height exactly, so there is no room above or below: turning the
 crop window moves the picture sideways only. This is correct, not a bug.
