@@ -36,6 +36,9 @@ Personal and playgroup use only. Do not sell the cards.
    time, all candidates as thumbnails, a click or a key 1-9 picks one, "Get more
    pictures" pulls more, "Upload your own picture" adds a local file.
    Choices go to `art/picks.json`.
+3b. **Fix the crop** - `scripts/crop_cards.py 8802` serves a page where you drag
+   and zoom the picture inside the card shape and save. It writes `x`, `y` and
+   `zoom` to `data/framing.json` and rebuilds that one card.
 4. **Build** - `scripts/build_real_cards.py --all` writes 745 x 1040 px PNG at
    300 DPI to `out/card_review/`.
 5. **Review** - `scripts/review_cards.py 8801` serves a page with one finished
@@ -55,14 +58,15 @@ Personal and playgroup use only. Do not sell the cards.
    1/4 copy then a fine search at full size. Landscape windows search widths
    0.80-0.93 of the card width; tall windows (Sagas) search 0.26-0.50 and x
    0.30-0.90. A match score above about 8 means the window is wrong: check it.
-3. Place the picture. `data/framing.json` can set `fit` to `cover` (crop, the
-   default), `extend` (whole picture, soft blurred bands above and below) or
-   `contain` (whole picture on a dark blurred copy). `x`, `y`, `zoom` nudge a
-   single card.
-4. Write the name: cover the old name with the bar's own colours (middle colour
-   of every row, stretched, feathered), then draw the new name in Beleren Bold,
-   shrunk to fit. The mana box is pasted back from the real card from
-   `0.71 x width` with a soft left edge, so symbols are never redrawn.
+3. Place the picture: `cover` always (crop to fill). `x`, `y`, `zoom` in
+   `data/framing.json` move it. The crop page writes these.
+   `extend` and `contain` still exist but they put blurred bands on the card and
+   they looked bad on a real full-art card: do not use them.
+4. Write the name: take one clean column of the real bar (`0.56-0.73 x width`),
+   stretch it over the bar to wipe the old name, keep the bar's gradient, then
+   paste back the real right end of the bar and the mana box from `0.745 x width`.
+   Draw the new name in Beleren Bold, shrunk to fit. Never rebuild the bar as a
+   flat colour: ornate frames turn grey.
 5. Full art style: picture over the whole card, real name bar, real mana box,
    real text box pasted back from `y = art_bottom + 6` down.
 6. Bottom line: replaces the collector/artist line with
@@ -95,6 +99,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python scripts/pick_images.py 8800                         # pick
 .venv/bin/python scripts/build_real_cards.py --all                   # build
 .venv/bin/python scripts/review_cards.py 8801                        # review
+.venv/bin/python scripts/crop_cards.py 8802                          # fix crops
 .venv/bin/python scripts/impose.py                                   # print sheets
 ```
 

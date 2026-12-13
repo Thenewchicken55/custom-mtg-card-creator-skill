@@ -386,25 +386,31 @@ def bar_ink_scan(orig, x0, x1, y0, y1, fill):
 
 def draw_title(card_img, orig, display_name, art_top, full=False):
     """Cover the old card name and write the new one in Beleren Bold."""
-    w_img, _ = card_img.size
-    x0, x1 = int(w_img * 0.07), int(w_img * 0.70)
+    w_img, h_img = card_img.size
     fx0 = int(w_img * 0.015)
     y0, y1 = int(w_img * 0.056), art_top - 2
     if y1 - y0 < 24:
         y0, y1 = art_top - 30, art_top - 2
-    bg = band_colour(orig, y0, y1, x0, x1)
-    col = row_medians(orig, x0, y0, x1, y1)
+    x0 = int(w_img * 0.07)
+    bg = band_colour(orig, y0, y1, x0, int(w_img * 0.70))
 
-    stretch_fill(card_img, fx0, y0, int(w_img * 0.985), y1, col=col)
+    # one clean column of the real bar carries its gradient, without the old name
+    col = row_medians(orig, int(w_img * 0.56), y0, int(w_img * 0.73), y1)
+    fill = col.resize((w_img - fx0, y1 - y0), Image.LANCZOS)
+    if max(ImageStat.Stat(fill).stddev) > 3:
+        fill = fill.filter(ImageFilter.GaussianBlur(1.0))
+    card_img.paste(fill, (fx0, y0))
 
-    # the mana box comes back from the real card, at its real place
-    px0 = int(w_img * 0.71)
-    box = orig.crop((px0, y0, w_img - 2, y1))
-    mask = Image.new("L", box.size, 255)
-    fade = Image.new("L", box.size, 0)
-    ImageDraw.Draw(fade).rectangle([6, 0, box.size[0], box.size[1]], fill=255)
-    mask = Image.composite(mask, fade, fade).filter(ImageFilter.GaussianBlur(3))
-    card_img.paste(box, (px0, y0), mask)
+    # the real bar edges, corners and mana box come back untouched
+    px0 = int(w_img * 0.745)
+    edge = orig.crop((px0, y0, w_img, y1))
+    mask = Image.new("L", edge.size, 255)
+    fade = Image.new("L", edge.size, 0)
+    ImageDraw.Draw(fade).rectangle([8, 0, edge.size[0], edge.size[1]], fill=255)
+    mask = Image.composite(mask, fade, fade).filter(ImageFilter.GaussianBlur(4))
+    card_img.paste(edge, (px0, y0), mask)
+    card_img.paste(orig.crop((0, max(0, y0 - 3), w_img, y0)), (0, max(0, y0 - 3)))
+    card_img.paste(orig.crop((0, y1, w_img, min(h_img, y1 + 3))), (0, y1))
 
     x1 = px0 - 4
     draw = ImageDraw.Draw(card_img)

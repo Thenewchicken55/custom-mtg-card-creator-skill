@@ -26,13 +26,12 @@ background over the new bar fill.
 
 **Picture is cut badly / arm or eye fills the frame.** Wide wallpapers lose about
 60 % of their width when they fill a tall card.
-- Workaround 1: `data/framing.json` with `{"fit": "extend"}` shows the whole
-  picture with soft blurred bands above and below. Best general answer.
-- Workaround 2: `{"fit": "contain"}` shows the whole picture on a darkened copy.
-- Workaround 3: `{"zoom": 0.9, "x": 0.5, "y": 0.4}` to nudge one card.
-- Still open: automatic subject finding uses edge energy with a pull to the
-  middle. It is right most of the time and wrong on busy backgrounds. A manual
-  crop page (drag and zoom inside a card shape) is the planned fix.
+- `{"fit": "extend"}` and `{"fit": "contain"}` in `data/framing.json` show the
+  whole picture, but they leave blurred bands on the card. On a full-art card
+  this reads as a grey empty stripe and looks wrong. Tried and rejected.
+- Use `scripts/crop_cards.py` (port 8802): drag and zoom the picture inside the
+  card, save, the card rebuilds. This is the answer.
+- Or pick another picture.
 
 **Plain white background pictures** look like a blank card when they cover the
 whole card.
