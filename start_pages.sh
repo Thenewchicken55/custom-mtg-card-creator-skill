@@ -7,6 +7,7 @@ cd "$(dirname "$0")" || exit 1
 if [ "$1" = "stop" ]; then
   pkill -f "scripts/pick_images.py" 2>/dev/null
   pkill -f "scripts/review_cards.py" 2>/dev/null
+  pkill -f "scripts/adjust_cards.py" 2>/dev/null
   pkill -f "scripts/crop_cards.py" 2>/dev/null
   echo "pages stopped"
   exit 0
@@ -24,5 +25,5 @@ start() {
 }
 
 start pick_images.py 8800 "picture picker"
-start crop_cards.py  8802 "crop fixer"
+start adjust_cards.py 8803 "fix a card (pick, upload, scale, move)"
 start review_cards.py 8801 "card review"
