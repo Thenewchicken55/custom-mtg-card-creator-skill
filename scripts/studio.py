@@ -134,6 +134,36 @@ def rebuild(n):
     return r.returncode == 0, (r.stdout + r.stderr)[-400:]
 
 
+def current_frame(n, g):
+    """Where the picture really sits on the printed card.
+
+    If the card has no saved x/y, the builder centred it by energy, so work that
+    out here too: the page must show what the build shows.
+    """
+    fr = load_json(FRAMING).get(str(n), {})
+    zoom = float(fr.get("zoom", 1.0))
+    if "x" in fr and "y" in fr:
+        return float(fr["x"]), float(fr["y"]), zoom
+    picks = load_json(PICKS)
+    v = picks.get(str(n), 1)
+    path = os.path.join(VAR_DIR, "%03d" % n, "%02d.jpg" % v)
+    if not os.path.exists(path):
+        return 0.5, 0.5, zoom
+    img = Image.open(path).convert("RGB")
+    iw, ih = img.size
+    if g["style"] == "full":
+        w, h = g["w"], g["h"]
+    else:
+        w, h = g["box"][2] - g["box"][0], g["box"][3] - g["box"][1]
+    scale = max(w / float(iw), h / float(ih)) * zoom
+    nw, nh = max(w, int(iw * scale + 0.5)), max(h, int(ih * scale + 0.5))
+    big = img.resize((nw, nh), Image.LANCZOS)
+    left, top = brc.energy_offset(big, w, h)
+    x = left / float(nw - w) if nw > w else 0.5
+    y = top / float(nh - h) if nh > h else 0.5
+    return x, y, zoom
+
+
 def thumb(n, width=190):
     """Small copy of the built card, for the deck grid."""
     src = os.path.join(OUT, "%03d.png" % n)
@@ -208,7 +238,7 @@ footer{position:sticky;bottom:0;background:#fffdf8;border-top:1px solid var(--li
 <main id="fixview">
   <div>
     <div id="stage"><canvas id="cv" width="745" height="1040"></canvas></div>
-    <p class="note">Drag the picture to move it. Scroll to scale.</p>
+    <p class="note" id="room">Drag the picture to move it. Scroll to scale.</p>
   </div>
   <div>
     <h2 id="name">…</h2>
@@ -337,8 +367,17 @@ function draw(){
     ctx.beginPath(); ctx.rect(t[0], t[1], tw, th); ctx.clip();
     ctx.drawImage(pic, -left, -top, nw, nh);
     ctx.restore();
+    showRoom(Math.round(nw-tw), Math.round(nh-th));
   }
   if(ov && ov.complete && ov.naturalWidth) ctx.drawImage(ov, 0, 0, W, H);
+}
+
+function showRoom(sx, sy){
+  const parts = [];
+  parts.push(sx > 4 ? sx + ' px to move sideways' : 'no room sideways');
+  parts.push(sy > 4 ? sy + ' px to move up and down' : 'no room up or down');
+  $('room').textContent = 'Room: ' + parts.join(', ') +
+    (sy > 4 ? '.' : ' — zoom in to get room up and down.');
 }
 
 let drag = null;
@@ -364,7 +403,12 @@ function setZoom(z){ f.zoom = Math.min(3, Math.max(1, +z)); $('zoom').value = f.
 function nudge(dx, dy){ f.x = clamp(f.x+dx); f.y = clamp(f.y+dy); draw(); }
 
 $('zoom').oninput = (e) => setZoom(e.target.value);
-$('auto').onclick = () => { f = {x:0.5, y:0.3, zoom:1}; setZoom(1); };
+$('auto').onclick = async () => {
+  $('msg').textContent = 'Putting it back automatically…';
+  const r = await post('/auto', {n: cards[i].index});
+  $('msg').textContent = r.ok ? 'Card rebuilt.' : ('Failed: ' + (r.error||''));
+  if(r.ok) await open();
+};
 $('left').onclick = ()=>nudge(-0.04,0);
 $('right').onclick = ()=>nudge(0.04,0);
 $('up2').onclick = ()=>nudge(0,-0.04);
@@ -518,10 +562,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "bad card"}, 400)
                 return
             g = dict(geometry(n))
-            fr = load_json(FRAMING).get(str(n), {})
-            g["x"] = float(fr.get("x", 0.5))
-            g["y"] = float(fr.get("y", 0.3))
-            g["zoom"] = float(fr.get("zoom", 1.0))
+            x, y, zoom = current_frame(n, g)
+            g["x"], g["y"], g["zoom"] = x, y, zoom
             g["variant"] = int(load_json(PICKS).get(str(n), 1))
             self._json(g)
         elif path == "/overlay":
@@ -598,6 +640,15 @@ class Handler(BaseHTTPRequestHandler):
                     notes.pop(str(n), None)
                 save_json(NOTES, notes)
             self._json({"ok": True})
+        elif self.path == "/auto":
+            n = int(payload.get("n", 0))
+            with LOCK:
+                fr = load_json(FRAMING)
+                fr.pop(str(n), None)
+                save_json(FRAMING, fr)
+                GEOM.pop(n, None)
+                ok, err = rebuild(n)
+            self._json({"ok": ok, "error": None if ok else err})
         elif self.path == "/more":
             n = int(payload.get("n", 0))
             with LOCK:

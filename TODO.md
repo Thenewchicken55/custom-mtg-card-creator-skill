@@ -24,6 +24,18 @@ background over the new bar fill.
 - Never keep a card whose score is above about 8; the art will sit over the rules
   text.
 
+**The picture will not move up or down.** A picture that is wider than the card
+fills the card's height exactly, so there is no room above or below: turning the
+crop window moves the picture sideways only. This is correct, not a bug.
+- Zoom in (slider) to free up vertical room: at 1.2 the picture is 20 % taller
+  than the card, so it can move up and down.
+- The studio shows the room in pixels under the card, and says when there is none.
+
+**The preview did not match the printed card.** The page started every card at a
+fixed position while the builder centred the picture by energy.
+- Fixed: `/geom` now returns the position the builder really used, worked out with
+  the same `energy_offset` call.
+
 **Picture is cut badly / arm or eye fills the frame.** Wide wallpapers lose about
 60 % of their width when they fill a tall card.
 - `{"fit": "extend"}` and `{"fit": "contain"}` in `data/framing.json` show the

@@ -10,13 +10,10 @@ if [ "$1" = "stop" ]; then
   exit 0
 fi
 
-# same site on 8800, and on 8803 so an old bookmark still works
-for port in 8800 8803; do
-  if curl -s --max-time 2 -o /dev/null "http://127.0.0.1:$port/"; then
-    echo "studio already on http://127.0.0.1:$port"
-    continue
-  fi
-  nohup .venv/bin/python -u scripts/studio.py "$port" >> out/studio.log 2>&1 &
-  disown
-  echo "studio on http://127.0.0.1:$port"
-done
+if curl -s --max-time 2 -o /dev/null "http://127.0.0.1:8800/"; then
+  echo "studio already on http://127.0.0.1:8800"
+  exit 0
+fi
+nohup .venv/bin/python -u scripts/studio.py 8800 >> out/studio.log 2>&1 &
+disown
+echo "studio on http://127.0.0.1:8800"

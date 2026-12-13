@@ -45,6 +45,8 @@ Personal and playgroup use only. Do not sell the cards.
      switches the look and writes `data/styles.json`.
    - **All cards**: the deck as a grid; click a card to work on it.
    - **Notes**: a text box per card, saved to `data/review.json`.
+   The page shows how much room the picture has in pixels. A wide picture fills
+   the card height exactly, so it can only move sideways until it is zoomed in.
    The single-page tools (`pick_images.py`, `review_cards.py`,
    `adjust_cards.py`, `crop_cards.py`) still work on their own ports.
 4. **Build** - `scripts/build_real_cards.py --all` writes 745 x 1040 px PNG at
