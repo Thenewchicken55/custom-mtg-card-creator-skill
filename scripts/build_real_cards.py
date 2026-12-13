@@ -516,6 +516,10 @@ def build(card, picks, style="window"):
     return img, "ok (match %.1f)" % diff
 
 
+PANEL_ALPHA = 0.86   # how much of the real text box covers the picture
+PANEL_LIFT = 40      # lightens the picture behind the box
+
+
 def rounded_mask(size, radius, feather=2):
     """Soft rounded rectangle, for panels that sit on top of the picture."""
     mask = Image.new("L", size, 0)
@@ -548,9 +552,10 @@ def full_art_card(orig, box, display_name, real_name, art, card_index=None):
     px0, py0, px1, py1 = text_panel(orig, box)
     panel = orig.crop((px0, py0, px1, py1))
     under = img.crop((px0, py0, px1, py1))
-    # darken the picture behind the box, so the text stays easy to read
-    under = Image.eval(under, lambda v: int(v * 0.45))
-    blended = Image.blend(under, panel, 0.94)
+    # the picture shows a little through the box: lift it, then let the real box
+    # cover most of it so the rules text stays easy to read
+    under = Image.eval(under, lambda v: min(255, int(v * 0.55 + PANEL_LIFT)))
+    blended = Image.blend(under, panel, PANEL_ALPHA)
     img.paste(blended, (px0, py0),
               rounded_mask((px1 - px0, py1 - py0), int(w_img * 0.020), 2))
     img.paste(orig.crop((0, py1, w_img, h_img)), (0, py1))

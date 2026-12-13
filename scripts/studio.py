@@ -118,7 +118,7 @@ def overlay(n):
     if g["style"] == "full":
         d.rectangle([0, 0, w, max(0, g["bar_top"])], fill=0)
         d.rectangle([0, g["bar_bottom"], w, g["panel"][3]], fill=0)
-        d.rectangle(g["panel"], fill=240)   # the box sits on the picture
+        d.rectangle(g["panel"], fill=219)   # the box sits on the picture, art peeks through
     else:
         x0, y0, x1, y1 = g["box"]
         d.rectangle([x0, y0, x1, y1], fill=0)
