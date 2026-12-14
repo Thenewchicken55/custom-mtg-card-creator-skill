@@ -29,6 +29,7 @@ FRAMING = os.path.join(ROOT, "data", "framing.json")
 PICKS = os.path.join(ROOT, "art", "picks.json")
 VARIANTS = os.path.join(ROOT, "art", "variants.json")
 NOTES = os.path.join(ROOT, "data", "review.json")
+FOOT = os.path.join(ROOT, "data", "footer.json")
 THUMBS = "/tmp/mtg_thumbs"
 VAR_DIR = os.path.join(ROOT, "art", "variants")
 OUT = os.path.join(ROOT, "out", "card_review")
@@ -93,9 +94,19 @@ def geometry(n):
         art = Image.open(art).convert("RGB") if os.path.exists(art) else brc.art_crop(card)
         style = brc.choose_style(card, art, box, h, styles)
     panel = brc.text_panel(orig, box)
+    # where the washed foot strip begins: the page keeps this band opaque, so
+    # the source line survives left of the text box instead of being cut away
+    # with the live picture area
+    foot_top = brc.bottom_band(orig)
+    foot_top = max(int(h * 0.86), min(foot_top, int(h * 0.955)))
+    band = load_json(FOOT).get(str(n))
+    if band:
+        foot_top = int(h * float(band))
+    else:
+        _, foot_top = brc.strip_profile(orig, foot_top)
     g = {"n": n, "w": w, "h": h, "box": list(box[:4]), "style": style,
          "bar_top": bar_top, "bar_bottom": bar_bottom, "strip_top": strip_top,
-         "panel": list(panel),
+         "panel": list(panel), "foot_top": foot_top,
          "name": card["display_name"], "real": card["scryfall"]["name"]}
     GEOM[n] = g
     return g
@@ -116,14 +127,31 @@ def overlay(n):
     alpha = Image.new("L", (w, h), 255)
     d = ImageDraw.Draw(alpha)
     if g["style"] == "full":
+        px0, py0, px1, py1 = g["panel"]
+        foot = min(g["foot_top"], py1)
         d.rectangle([0, 0, w, max(0, g["bar_top"])], fill=0)
-        d.rectangle([0, g["bar_bottom"], w, g["panel"][3]], fill=0)
-        d.rectangle(g["panel"], fill=219)   # the box sits on the picture, art peeks through
+        # picture above the text box and around it, down to the foot strip
+        d.rectangle([0, g["bar_bottom"], w, py0], fill=0)
+        d.rectangle([0, py0, px0, foot], fill=0)
+        d.rectangle([px1, py0, w, foot], fill=0)
+        d.rectangle([px0, py0, px1, foot], fill=219)  # art peeks through the box
+        # the foot strip stays as built: its source line runs the full width,
+        # so cutting it with the picture left the first letters behind
     else:
         x0, y0, x1, y1 = g["box"]
         d.rectangle([x0, y0, x1, y1], fill=0)
     base.putalpha(alpha)
-    stamp = "%.0f" % os.path.getmtime(built) if os.path.exists(built) else "0"
+    # The picture shows through the art area, and the "based on" strip lives in
+    # that area: it comes as its own layer, or the page loses it while the
+    # printed card still carries it.
+    if g["style"] == "full":
+        ident = (g["box"][0], g["box"][1], g["box"][2],
+                 g["panel"][1] - int(w * 0.004))
+    else:
+        ident = tuple(g["box"])
+    base = Image.alpha_composite(base, brc.identity_plate((w, h), ident, g["real"]))
+    stamp = "%.0f_%d" % (os.path.getmtime(built), g["foot_top"]) \
+        if os.path.exists(built) else "0"
     path = os.path.join("/tmp", "overlay_%03d_%s.png" % (n, stamp))
     if not os.path.exists(path):
         base.save(path)
@@ -201,6 +229,10 @@ header{position:sticky;top:0;z-index:9;background:#fffdf8;border-bottom:1px soli
        padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 h1{font-size:15px;margin:0;font-weight:650}
 select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;max-width:300px}
+.nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:100%}
+.nav select{min-width:110px;flex:1 1 150px}
+.nav button{white-space:nowrap}
+button:disabled{color:#b3ada0;background:#f4f1e9;cursor:default}
 button{font:inherit;padding:6px 11px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
 button:hover{background:#f1eee4}
 button.on{background:#1b1916;color:#fff;border-color:#1b1916}
@@ -234,7 +266,11 @@ footer{position:sticky;bottom:0;background:#fffdf8;border-top:1px solid var(--li
   <h1>Card studio</h1>
   <button id="tabFix" class="tab on">Fix a card</button>
   <button id="tabAll" class="tab">All cards</button>
-  <select id="jump"></select>
+  <span class="nav">
+    <button id="prev" title="Previous card">← Prev</button>
+    <select id="jump"></select>
+    <button id="next" title="Next card">Next →</button>
+  </span>
   <button id="mFull">Full art</button>
   <button id="mWin">Art window</button>
 </header>
@@ -292,6 +328,22 @@ async function load(){
   const first = cards.findIndex(c => c.next);
   i = first >= 0 ? first : 0;
   $('jump').value = i;
+  nav();
+  open();
+}
+
+function nav(){
+  $('prev').disabled = i <= 0;
+  $('next').disabled = i >= cards.length - 1;
+  $('jump').value = i;
+}
+
+function go(step){
+  const n = Math.min(cards.length - 1, Math.max(0, i + step));
+  if(n === i) return;
+  i = n;
+  nav();
+  showGrid(false);
   open();
 }
 
@@ -406,6 +458,9 @@ function setZoom(z){ f.zoom = Math.min(3, Math.max(1, +z)); $('zoom').value = f.
   $('zval').textContent = f.zoom.toFixed(2); draw(); }
 function nudge(dx, dy){ f.x = clamp(f.x+dx); f.y = clamp(f.y+dy); draw(); }
 
+$('prev').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+
 $('zoom').oninput = (e) => setZoom(e.target.value);
 $('auto').onclick = async () => {
   $('msg').textContent = 'Putting it back automatically…';
@@ -489,7 +544,7 @@ async function drawGrid(){
     el.innerHTML = `<img loading="lazy" src="/thumb?n=${c.index}" alt=""><span>${pad(c.index)} ${c.display_name}</span>`;
     el.onclick = () => {
       i = cards.findIndex(k => k.index === c.index);
-      $('jump').value = i;
+      nav();
       showGrid(false);
       open();
     };
