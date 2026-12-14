@@ -243,10 +243,27 @@ pictures each is 5-10 minutes. Run both in the background and read the log.
 
 ## Printing
 
-- Trim 63 x 88 mm, bleed 2 mm. 3 mm does not fit 9-up Letter.
+**The old `impose.py` did not print the cards we built.** It imported
+`render_cards.py`, the early synthetic renderer, and drew its own frames, so the
+print sheets ignored the finished `out/cards_real/*.png`. It also used a 63 x 88
+mm trim and a 2 mm bleed, which is not the real card size and left only 1.7 mm
+to the edge of Letter.
+- Fixed: `impose.py` now places the finished PNGs. Cards are exactly
+  63.5 x 88.9 mm (2.5 x 3.5 in), with 0.5 mm of edge-extended bleed and dashed
+  trim lines. It writes Letter and A4, combined and per-sheet.
+- `check_print.py` catches the old failure: it reads the PDF back, checks page
+  size and page count, measures every placed card, checks the edge margin, and
+  matches each picture to its card number so a wrong page or order fails.
+
+- Trim 63.5 x 88.9 mm, bleed 0.5 mm. A 2 mm bleed only just fails the 3 x 3
+  Letter height (276 mm grid, 1.7 mm margin); 3 mm is worse.
 - Print at 100 %, "actual size", no scaling. Check one page before printing all.
+- The source cards are 745 x 1040 px, so at the real trim they print at about
+  298 DPI. That is intentional: never upscale the file to fill the paper.
 - Dark full-art cards soak ink and warp the paper. Use a good printer or a print
   shop for those.
+- The PDF corners are square. Use a 3.5 mm (1/8 in) corner rounder on the cut
+  cards if you want the rounded Magic shape.
 
 ## Checks
 
@@ -261,6 +278,12 @@ exits 1 on a failure, naming the card and the reason: size and dpi, the
 power/toughness box unchanged from the printed card, the source line whole and
 inside the strip, and no printed flavour line that names the original. The
 build writes `report.json` beside the cards with the source line's place.
+
+**Every print PDF is checked.** `scripts/check_print.py` reads both deck PDFs
+back and exits 1 on a wrong paper size, a missing page, a card that is not
+exactly 63.5 x 88.9 mm, a card too close to the paper edge, or a picture that
+does not match the expected card number. Run it after `impose.py` and before
+printing.
 - The source line test compares the row above the letters with the same row at
   the right of the card, so a strip that fades from brown to black is not taken
   for a pale frame.

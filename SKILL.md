@@ -50,14 +50,17 @@ Personal and playgroup use only. Do not sell the cards.
    The single-page tools (`pick_images.py`, `review_cards.py`,
    `adjust_cards.py`, `crop_cards.py`) still work on their own ports.
 4. **Build** - `scripts/build_real_cards.py --all` writes 745 x 1040 px PNG at
-   300 DPI to `out/card_review/`.
+   300 DPI to `out/cards_real/`. Run `scripts/check_cards.py` before using them.
 5. **Review** - `scripts/review_cards.py 8801` serves a page with one finished
    card at a time, a note box per card, and style buttons that rebuild the card
    you are looking at. Notes go to `data/review.json`, style choices to
    `data/styles.json`.
    `./start_pages.sh` starts the studio and keeps it running.
-6. **Print** - `scripts/impose.py` makes 9-up US-Letter sheets, 63 x 88 mm per
-   card, with cut marks. Print at 100 %, no "fit to page".
+6. **Print** - `scripts/impose.py` reads the finished PNGs and makes 3 x 3
+   sheets on US Letter and A4. Each card is placed at the real Magic trim,
+   63.5 x 88.9 mm (2.5 x 3.5 in), with 0.5 mm bleed and dashed cut lines.
+   Print at 100 % / actual size, never "fit to page". Then run
+   `scripts/check_print.py` to verify paper, page count, card size and order.
 
 ## How the builder works
 
@@ -201,6 +204,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python scripts/review_cards.py 8801                        # review
 .venv/bin/python scripts/studio.py 8800                               # one site
 .venv/bin/python scripts/impose.py                                   # print sheets
+.venv/bin/python scripts/check_print.py                              # check sheets
 ```
 
 ## Card data model
@@ -239,9 +243,15 @@ Keep the real Magic card fixed. Only the show side changes.
 
 ## Print geometry
 
-- Card 63 x 88 mm, bleed 2 mm. 3 mm bleed does not fit 9-up Letter
-  (3 x (88 + 6) = 282 mm > 279.4 mm).
-- 9-up grid on Letter: 3 columns x 3 rows, 201 x 276 mm block.
+- Card trim 63.5 x 88.9 mm (2.5 x 3.5 in), the real Magic card size. The built
+  PNG is 745 x 1040 px; it is placed at the exact trim size, so the printer must
+  not scale it.
+- Bleed 0.5 mm of edge-extended picture. A larger bleed makes 3 x 3 too tight
+  on Letter: 2 mm per side gives a 276 mm tall grid and only 1.7 mm to the edge.
+- 9-up grid: 3 columns x 3 rows, 193.5 x 269.7 mm. Letter leaves 11.2 mm at the
+  sides and 4.85 mm top/bottom; A4 leaves 8.25 mm and 13.65 mm.
+- `impose.py` writes both papers, a combined PDF and one file per sheet. The
+  last sheet has the remaining 1 card.
 - Art window aspect inside a real frame is about 1.9-2.0, not 1.5.
 
 See `TODO.md` for known problems and workarounds.

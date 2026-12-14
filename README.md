@@ -25,16 +25,14 @@ Start with [SKILL.md](SKILL.md). Known problems and fixes are in [TODO.md](TODO.
 | `scripts/build_real_cards.py` | Build the card: real frame, swapped art, real title font, source line |
 | `scripts/rules_text.py` | Set the rules text again in MPlantin when the real text writes the old card name |
 | `scripts/mtg_symbols.py` | Download the real mana symbols once, as PNG, for that text |
-| `scripts/impose.py` | 9-up US-Letter sheets with cut marks |
+| `scripts/impose.py` | Print the finished cards 3 x 3 at real Magic size, on Letter and A4 |
+| `scripts/check_print.py` | Check the print PDFs: paper, page count, card size and card order |
 | `scripts/preview.py` | Contact sheets of every card |
 | `scripts/update_workbook.py` | Write progress back into a copy of the plan workbook |
 | `scripts/pick_images.py` | Old page: pick a picture per card only |
 | `scripts/review_cards.py` | Old page: notes and style only |
 | `scripts/adjust_cards.py` | Old page: crop only |
 | `scripts/crop_cards.py` | Old page: crop only, first version |
-| `scripts/impose.py` | 9-up US-Letter sheets with cut marks |
-| `scripts/preview.py` | Contact sheets of every card |
-| `scripts/update_workbook.py` | Write progress back into a copy of the plan workbook |
 
 ## Setup
 
@@ -65,8 +63,10 @@ shape, two cards long.
 ```sh
 .venv/bin/python scripts/fetch_variants.py --all --count 10 --wide
 .venv/bin/python scripts/build_real_cards.py --all --style auto
+.venv/bin/python scripts/check_cards.py             # every built card must pass
 ./start_pages.sh                                    # studio on http://127.0.0.1:8800
-.venv/bin/python scripts/impose.py
+.venv/bin/python scripts/impose.py                  # Letter and A4 print PDFs
+.venv/bin/python scripts/check_print.py             # verify paper and card size
 ```
 
 The tools expect to sit at the root of a working folder: `scripts/`, `data/`,
@@ -134,6 +134,35 @@ Words inside quotes are left alone, because they talk about other creatures.
 Card 12 (Urza's Saga) keeps its chapter words under `"saga"` in the same file:
 they sit in three boxes around the Saga badges and get their own pass (see
 SKILL.md step 6b).
+
+## Printing the deck
+
+```sh
+.venv/bin/python scripts/impose.py        # all 100 cards, Letter + A4
+.venv/bin/python scripts/check_print.py   # fail if a card is the wrong size
+```
+
+`impose.py` reads the finished cards from `out/cards_real/` (not the old
+synthetic renderer) and writes:
+
+| File | What it is |
+|------|------------|
+| `out/print/deck-letter.pdf` | 12 pages, 3 x 3 cards each, US Letter |
+| `out/print/deck-a4.pdf` | the same 12 pages on A4 |
+| `out/print/letter/sheet-NN.pdf` | one Letter sheet per file, for reprints |
+| `out/print/a4/sheet-NN.pdf` | one A4 sheet per file |
+| `out/print/README.txt` | the print settings, repeated beside the files |
+
+Each card is placed at **63.5 x 88.9 mm (2.5 x 3.5 in)**, the real Magic card
+trim, with 0.5 mm of edge-extended picture outside the trim as bleed. The
+3 x 3 grid is 193.5 x 269.7 mm, so it fits Letter and A4 with a printable
+margin all round. Do not let the printer scale: choose **100% / Actual size**,
+not "fit to page". Cut on the dashed trim lines; a 3.5 mm corner rounder gives
+the rounded corners.
+
+`check_print.py` verifies both PDFs: page size, page count, 9 cards per page
+(except the last), the exact 63.5 x 88.9 mm trim, at least 4 mm to the paper
+edge, and that every placed picture is the expected card in the right order.
 
 ## Licence and use
 
