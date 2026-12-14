@@ -5,18 +5,131 @@ Problems hit while building a real 100-card deck, and what to do about them.
 ## Card building
 
 **Left-over letters from the old card name** (seen on promo frames whose old name
-runs under the mana box, e.g. a Buy-a-Box card). The name cover stops at
-`0.71 x width` and the mana box is pasted back from there, so a last letter can
-survive.
-- Workaround: accept it, or raise the paste start to `0.75 x width` on that card
-  only. A `clean_strip` pass that erases pixels far from the bar colour exists in
-  the history but it also eats the mana box edge.
+runs under the mana box, e.g. a Buy-a-Box card).
+- Fixed: the inside of the bar is washed up to the printed mana box, and the box
+  itself is copied with the bar, so its outline and its numbers stay as printed.
+- Where the old name ends cannot be found from the pixels (a shaded bar, a letter
+  stroke and a mana symbol all give flat or sharp columns in turn), and measuring
+  the old name in Beleren is off by up to 90 px, because Wizards sets the title in
+  a size we do not know: the tail of "...Grand Cenobite" still came back.
+  So the wash does not look for the name at all: it stops at the mana box, whose
+  left wall is a dark line across most of the bar's height, and the reading is
+  kept only if the box measures about 0.64 x bar height per symbol.
 
-**Visible rectangle around the mana box.** Pasting the real box back puts its
-background over the new bar fill.
-- Workaround: paste with a feathered mask (6 px fade on the left edge). A
-  per-pixel "paste only what differs" filter removes the seam but speckles the
-  bar; it was worse.
+**The rules text still says the old card name.** On 35 of 100 cards the printed
+text writes the card's own name ("Mana Crypt deals 3 damage to you", "Sacrifice
+Scalding Tarn"), and on card 81 the flavour line names Avacyn. Under the new
+title that reads wrong.
+- Fixed for 35 cards: `data/text_fix.json` lists them. The builder wipes the
+  printed text with the colours of the box and sets the same words again in
+  MPlantin, with the display name where the card speaks about itself. The box is
+  cleaned by finding the dark letters and painting only those pixels with the
+  colour of the box around them; a plain median filter or a rank filter both
+  left ghosts of the old text.
+- Card 12 (Urza's Saga) said "Urza's Saga gains" in two of its three chapter
+  boxes. The Saga frame draws the chapters in a narrow panel with a Roman-numeral
+  badge per box, so the normal text pass does not fit it.
+  Fixed: each chapter box is wiped on its own and set again with the display
+  name, so the badges, the dividers and the reminder line stay as printed. The
+  chapter words are in `data/text_fix.json` under `"saga"`.
+  Note: the printed card says "Urza's Saga gains", the current oracle text says
+  "This Saga gains"; we keep the printed wording and only put the new name in it.
+- Text inside quotes is never changed, because it talks about other creatures
+  (Soulbond reminder text, "Exile this creature").
+
+**MPlantin from cardconjurer will not render.** `assets/fonts/mplantin.ttf` from
+cardconjurer.app has a broken glyph table: Pillow raises `OSError: invalid
+reference` on `textlength` and `draw.text`. `mplantin-i.ttf` from the same place
+is fine.
+- Fixed: take MPlantin from the `AlexandreArpin/mtg-font` repo instead (see
+  SKILL.md). Subsetting or re-saving the cardconjurer file does not help.
+
+**The first letters of the source line sat on the frame.** Where a frame dips
+into the foot strip at the left, the line began at a fixed margin and its first
+glyphs fell on the pale frame, so they looked cut off.
+- Fixed: the whole line is placed where its own span of columns is strip, not
+  just its first letter: a first-letter test left the end of a long line on the
+  pale frame.
+- A column that reports the strip far lower than the card as a whole is a failed
+  read (a full-art card has a picture over the strip, with no pale text box
+  above it to mark the edge). `band_row()` reads the strip's row across the
+  width, and those columns are pulled back to it.
+
+**Half the power/toughness numbers were washed away.** The box overlaps the
+lower right corner of the text box, so the picture behind the panel and the
+panel blend ran over it, and the wash then covered the rest: the digits came
+back cut in half, or blended into the art.
+- Fixed: the printed box is put back on top, exactly as printed, before the foot
+  is set (`pt_box()`), and the wash is masked out over it.
+- The old box finder wanted a solid run of 26 light rows, which a box with
+  digits in it never has: on dark frames it found nothing at all. A column
+  counts now when a good part of its rows in the strip band is light, measured
+  against the strip's own grey; the box is then widened to its own face.
+- The search starts one band above the strip (the box hangs over it), but not
+  higher: a taller band swallows the pale text box next to the box and then no
+  group has the box's width.
+
+**A printed flavour line named the original card's world.** Card 90 read
+"—Dasha, Orzhov priest" under "Nami", and fifteen more cards had attributions
+or sentences about Magic characters and places (Talrand, Thalia, Gavi, Kamahl,
+Zamelen, Queen Marchesa, Avacyn, Argoth, Jace).
+- Fixed: those cards are listed under `"flavor"` in `data/text_fix.json`. A
+  short line keeps its quote and drops the attribution; a line that names the
+  original in its words is dropped, with `""`.
+- Card 90 keeps no flavour: with a line under the rules the text did not fit the
+  58 % split and ran over it, so the rules take the whole box there.
+- `scripts/check_cards.py` now fails on a printed flavour line that names the
+  card or carries an attribution, so this cannot slip through again.
+
+**The collector/artist line at the foot of the card stays.** The printed foot
+carries the set code, the artist and a copyright line that belong to the original
+card, so a proxy reads wrong there. Pasting a cover over the whole strip left a
+lighter rectangle, and cropping it was not possible: the rules box above ends in a
+curve, so one flat rectangle either cuts the last line of text or leaves the
+credits at the top.
+- Fixed: the strip's top edge is found per column (a column is in the strip when
+  most rows below are dark), smoothed over 15 rows so pale credits and power-box
+  digits do not look like the edge, never lifted above the last row of printed
+  text, and the plate is washed with the strip's own colour read from the printed
+  card. Only `<FRANCHISE> — <Character>` is set.
+- The wash must never take its colours from the finished card: in full art the
+  picture sits under the foot and its light bands came back behind the line, so
+  the tops of the letters looked cut off.
+- The power box **does** need its own rows kept: see "Half the power/toughness
+  numbers were washed away" above. `pt_box()` puts the printed box back and the
+  wash is masked out over it, so the profile no longer has to be right there.
+- Two frames keep their credits in a box above the strip (`Spirit World`, `The
+  Boarding House`); `data/footer.json` gives those cards the row where the wash
+  starts.
+
+**A Saga's chapters sit in their own narrow panel.** `rules_text.text_area()`
+looks for a full-width rules box, so a Saga gets the wrong box and the badges
+land under the new text.
+- Fixed: `draw_saga_text()` finds the panel and its dividers and works one
+  chapter box at a time (see SKILL.md step 6b).
+
+**Mana numbers in a second font, and a box that runs over the bar.** The drawn
+box took its numbers from the Scryfall symbol PNGs, whose digits are not the
+card's, and its plaque was taller than the printed box.
+- Fixed: the box is no longer drawn. The whole face of the bar is laid with one
+  clean column of it, then the printed box is put back on top from its own wall
+  to the bar's right end. The join is the box's dark wall, so no straight cut
+  shows between the name and the box, and the numbers keep the card's own font.
+- The name is cut off with no fade: a 10 px fade before the box left the last
+  stroke of a long old name standing ("Planet Express Ship" kept a cut-off "e").
+- Tried and dropped: blending the fill between two clean columns, pulling its
+  tone towards the bar at the wall (both made the bar darker at one end, and on
+  `Boros` and `Dracula` the name sank into it), and repeating a clean block of
+  the bar's texture (a tick on the block came back every 30 px).
+- Tried and dropped: erasing only the letters of the old name (`erase_text_rows`)
+  kept the bar's texture but left ghosts of the letters on it; a per-pixel "paste
+  only what differs" filter speckled the bar.
+
+**Black block at the top right of the card.** The old title pass stretched a fill
+across the full card width and pasted the official band from `0.745 x width`, so
+the official frame edge (luminance ~15) came along and read as a black overlay.
+- Fixed: the bar is found by flood fill inside its own dark outline and pasted
+  with that shape only; nothing outside the bar is touched.
 
 **Art window not found** (Saga-style tall windows, alt frames).
 - Workaround: the search has a portrait branch. If it still fails, the match
@@ -60,6 +173,28 @@ fixed position while the builder centred the picture by energy.
 whole card.
 - Workaround: automatic style choice sends pictures with a plain light edge to
   window style.
+
+**The first letters of the source line were missing on the studio page.** Card 1
+read "E PIECE — Monkey D. Luffy" instead of "ONE PIECE — ...": the printed card
+was complete, but the page cut a full-width hole from below the title bar to the
+bottom of the text panel so the live picture could show through. The foot strip
+runs wider than the text panel, so the hole took the start of the source line
+with it and the page showed only the picture there.
+- Fixed: the page cuts the picture area down to the foot strip, not through it,
+  and keeps the strip as it was built (`geometry()` stores `foot_top`; the
+  overlay uses it). The text panel still lets the picture through above that
+  row.
+- The overlay cache name now includes `foot_top`, so an old cached cut-out
+  cannot survive a change to the strip geometry.
+
+**The "based on <card>" strip was missing on the studio page.** It sat on the
+saved card but not in the browser.
+- Cause: the page serves the card with the art area cut out, so the picture can
+  be dragged behind it. The strip lives in the art area, so it went away with
+  the cut-out.
+- Fixed: the strip is drawn as its own layer (`identity_plate()`) and the page
+  puts that layer over the live picture. For full art the strip sits just above
+  the text panel, so the layer uses the panel's top row.
 
 **Duplicate characters** slip in when many cards are edited (two "Nico Robin"
 cards). Check `data/cards.json` for repeated `display_name` after every batch of
@@ -112,3 +247,29 @@ pictures each is 5-10 minutes. Run both in the background and read the log.
 - Print at 100 %, "actual size", no scaling. Check one page before printing all.
 - Dark full-art cards soak ink and warp the paper. Use a good printer or a print
   shop for those.
+
+## Checks
+
+**The page is not the printed card.** `check_cards.py` reads the built PNG only,
+so it cannot see a bad cut in the studio's overlay. After changing `overlay()`,
+look at the foot strip on the page: its alpha must be 255 from `foot_top` to the
+bottom edge (the source line runs the full width). The same goes for any other
+layer the page cuts out to show the live picture.
+
+**Every build is checked.** `scripts/check_cards.py` tests all 100 pictures and
+exits 1 on a failure, naming the card and the reason: size and dpi, the
+power/toughness box unchanged from the printed card, the source line whole and
+inside the strip, and no printed flavour line that names the original. The
+build writes `report.json` beside the cards with the source line's place.
+- The source line test compares the row above the letters with the same row at
+  the right of the card, so a strip that fades from brown to black is not taken
+  for a pale frame.
+
+## Before we call it done
+
+**Put the whole deck in the README.** When the last card is right, add the
+rendered deck to `README.md`: one picture of all 100 cards, from
+`out/preview/real-cards-all.jpg`. Put it near the top, under the first lines,
+with one short line that says what it shows. Keep the file small enough to load
+fast (the 3720 x 5200 sheet is about 5 MB; make a smaller copy for the README and
+keep the big one in `out/preview/`).

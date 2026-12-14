@@ -23,6 +23,8 @@ Start with [SKILL.md](SKILL.md). Known problems and fixes are in [TODO.md](TODO.
 | `scripts/build_data.py` | Read a plan workbook, verify every card on Scryfall, write `data/cards.json` |
 | `scripts/fetch_variants.py` | Search pictures per card, 10 or more per card, into `art/variants/` |
 | `scripts/build_real_cards.py` | Build the card: real frame, swapped art, real title font, source line |
+| `scripts/rules_text.py` | Set the rules text again in MPlantin when the real text writes the old card name |
+| `scripts/mtg_symbols.py` | Download the real mana symbols once, as PNG, for that text |
 | `scripts/impose.py` | 9-up US-Letter sheets with cut marks |
 | `scripts/preview.py` | Contact sheets of every card |
 | `scripts/update_workbook.py` | Write progress back into a copy of the plan workbook |
@@ -45,10 +47,15 @@ mkdir -p assets/fonts data art out
 Fetch the fonts (they are proprietary, so they are not committed):
 
 ```sh
-for f in beleren-b.ttf beleren-bsc.ttf mplantin.ttf mplantin-i.ttf gotham-medium.ttf; do
+for f in beleren-b.ttf beleren-bsc.ttf mplantin-i.ttf gotham-medium.ttf; do
   curl -s -o "assets/fonts/$f" "https://cardconjurer.app/fonts/$f"
 done
+curl -s -o assets/fonts/mplantin.ttf \
+  "https://github.com/AlexandreArpin/mtg-font/raw/refs/heads/master/fonts/Mplantin.ttf"
 ```
+
+The `mplantin.ttf` on cardconjurer.app has a broken glyph table: Pillow cannot
+render it. The copy above works.
 
 Put your card plan in `data/cards.json`. `data/cards.example.json` shows the
 shape, two cards long.
@@ -96,6 +103,37 @@ What the buttons write:
 A rebuild of one card takes about one second. The picture you see while dragging
 is drawn behind the finished card with the art area cut out, so nothing is
 rebuilt until you press *Save and rebuild*.
+
+## When the text writes the old card name
+
+Some real cards write their own name in the rules text ("Mana Crypt deals 3
+damage to you"), or name their character in the flavour text ("...and Avacyn
+emerged"). Under a new title that reads wrong.
+
+`data/text_fix.json` lists those cards:
+
+```json
+{
+  "cards": [7, 40, 100],
+  "flavor": {"81": "A thunderous explosion ... and Superman emerged ..."}
+}
+```
+
+For each number the builder wipes the printed rules text with the colours of the
+box itself (the picture behind the box stays where it was), sets the same words
+again in MPlantin inside the real box, and writes the display name where the
+card speaks about itself. The mana symbols are the real ones:
+`scripts/mtg_symbols.py` downloads them once from Scryfall into
+`assets/symbols/`.
+
+The text comes from Scryfall, so it is the current official wording. An old
+printing that said "Sacrifice Scalding Tarn" now reads "Sacrifice Julius
+Novachrono"; a newer one that said "this artifact" also gets the new name.
+Words inside quotes are left alone, because they talk about other creatures.
+
+Card 12 (Urza's Saga) keeps its chapter words under `"saga"` in the same file:
+they sit in three boxes around the Saga badges and get their own pass (see
+SKILL.md step 6b).
 
 ## Licence and use
 

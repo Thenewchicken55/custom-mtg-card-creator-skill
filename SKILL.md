@@ -73,16 +73,98 @@ Personal and playgroup use only. Do not sell the cards.
    `data/framing.json` move it. The crop page writes these.
    `extend` and `contain` still exist but they put blurred bands on the card and
    they looked bad on a real full-art card: do not use them.
-4. Write the name: take one clean column of the real bar (`0.56-0.73 x width`),
-   stretch it over the bar to wipe the old name, keep the bar's gradient, then
-   paste back the real right end of the bar and the mana box from `0.745 x width`.
-   Draw the new name in Beleren Bold, shrunk to fit. Never rebuild the bar as a
-   flat colour: ornate frames turn grey.
+4. Write the name: find the real bar itself (flood fill from its middle, inside
+   its dark outline) and paste it back with only its own shape, so the picture
+   stays visible right up to the bar's edge. The flood fill gives the bar's size
+   and its corner radius (it fits the radius to the rows' own curve); the mask
+   is then a rounded rectangle of that size (`bar_shape()`). Following the
+   flood fill's own edge instead left a ragged end that read as a cut-off bar.
+   Wash the whole face of the bar with one clean column of it (a stretch with no
+   letters on it), ends included, so the bar reads as one even piece. Then put
+   the printed mana box back on top, from its own wall to the bar's right end:
+   the join is that dark wall, so no straight cut shows between the name and the
+   box, and the numbers keep the card's own font.
+   `mana_box_left()` finds the wall (a dark line across most of the bar's
+   height) and accepts it only when the box measures about 0.64 x bar height per
+   symbol; otherwise the width comes from the mana cost. `clean_run()` picks the
+   letters-free stretch by comparing a column with its own row's colour, never
+   with its neighbour: on a textured bar every column looked like ink.
+   Draw the new name in Beleren Bold, shrunk to fit before the box. Never rebuild
+   the bar as a flat colour away from its own outline (ornate frames turn grey)
+   and never paste a rectangle across the full card width: the official frame
+   edge beside the bar comes with it and reads as a black block.
+   On a light borderless card the flood fill runs out of the bar: a bar wider
+   than 0.93 of the card is rejected and a rounded bar shape at the usual place
+   (x 0.055-0.945, y 0.05-0.95 of the band) is used instead.
 5. Full art style: picture over the whole card, real name bar, real mana box,
    real text box pasted back from `y = art_bottom + 6` down.
-6. Bottom line: replaces the collector/artist line with
-   `<number> <rarity> · <SET> · EN` and `<FRANCHISE> — <Character>` in Gotham.
-7. Identity strip: small italic "based on <real card>" inside the art.
+6. Rules text: a few real cards write their own name in the text ("Mana Crypt
+deals 3 damage to you") or name their character in the flavour line. When the
+   card number is in `data/text_fix.json`, the printed rules text is wiped with
+   the colours of the box (the picture behind the box stays), and the same words
+   are set again in MPlantin inside the real box, with the display name where
+   the card speaks about itself. Mana symbols come from `assets/symbols/`
+   (`scripts/mtg_symbols.py` fills that folder once). Words inside quotes are
+   left alone: they talk about other creatures.
+   A flavour line that names a person or a place of the original game (an
+   attribution like "—Dasha, Orzhov priest", or a sentence about Avacyn) gives
+   the original away just as the card name does. Those cards have an entry under
+   `"flavor"`: either a new line, or an empty string to drop the printed one.
+   Wipe the whole text area and set the rules again: an old flavour line under
+   the new title still reads as the original card.
+6b. Sagas: the chapters live in a narrow panel at the left, one box per chapter,
+   each with a Roman numeral badge on the panel's edge. Find the panel (pale
+   strip left of the picture) and its divider rows (rows whose background is
+   darker than the rows above and below), then work one box at a time: wipe the
+   letters inside that box only and set the chapter words again, so the badges,
+   the dividers and the reminder line stay as printed. The chapter words are
+   listed per card under `"saga"` in `data/text_fix.json`, because the printed
+   wording is not the oracle wording (the printed card says "Urza's Saga gains",
+   the oracle now says "This Saga gains").
+7. Foot of the card: the printed collector number, artist and copyright belong
+   to the original card, so the whole strip is washed with its own colour and
+   only `<FRANCHISE> — <Character>` is set, in Gotham. The strip's top is found
+   per column (the rules box above it ends in a curve), never above the last row
+   of printed text, and the power/toughness box keeps its own rows. Two traps:
+   - The wash colours come from the **printed** card, never from the finished
+     one. In full art the picture lies under the foot, and a wash built from the
+     picture leaves its bands behind the line, so the letters read as cut.
+   - Every column is smoothed over 15 rows before its top is read: the strip's
+     pale credits and the digits in the power box are thin and would otherwise
+     look like the strip's edge. A column then starts below the power box, so
+     the box keeps its face and its numbers.
+   The power/toughness box belongs to the frame and is put back exactly as
+   printed (`pt_box()`). The picture laid behind the text panel and the panel
+   blend both run over the box's lower corner, so the wash alone cannot save it:
+   the numbers came back cut in half. A column counts as part of the box when a
+   good part of its rows inside the strip band is light; the box is then
+   widened to its own face, and the search starts one band above the strip
+   because the box hangs a little over it. The plain light-run test found no box
+   on a dark frame, and a band that starts higher swallows the pale text box.
+   The line is set in the middle of the strip, shrinks to stop short of the box,
+   and is placed where the **whole** of it lies on the strip. A test of the first
+   letter only still left the end of a long line on the pale frame. A column
+   that reads the strip much lower than the card as a whole (`band_row()`) is a
+   failed read, where a picture covers the strip, and is pulled back.
+   A few frames print their credits in a box above the strip; `data/footer.json`
+   gives those cards the row where the wash starts.
+8. Check - `scripts/check_cards.py` tests every built card and exits 1 on a
+   failure, naming the card and the reason: picture size and dpi, the
+   power/toughness box unchanged from the printed card, the source line whole
+   and inside the strip, and no printed flavour line that names the original.
+   Run it after every build. It reads `report.json`, which the build writes next
+   to the cards, for the source line's place.
+9. Identity strip: small italic "based on <real card>" inside the art. It is
+   drawn from `identity_plate()`, which returns the strip as its own layer. The
+   studio cuts the art window out of the card it serves, so a strip painted into
+   the card went away with the window: the line showed on the saved card but not
+   on the page. The page draws the layer over the live picture instead.
+   The foot strip has the same trap, and it is wider than the text panel: if the
+   page's cut-out runs to the bottom of the panel it also removes the start of
+   the source line, which then reads "E PIECE" instead of "ONE PIECE". The
+   studio stops the cut at `foot_top` and leaves the built strip opaque.
+   `geometry()` works out that row with the same `bottom_band()` /
+   `strip_profile()` calls the builder uses.
 
 Automatic style choice (`--style auto`): full art by default; window style when
 the picture has a plain white edge, or when the frame has no rules text under the
@@ -94,12 +176,18 @@ The fonts are proprietary and are **not** in this repo. Fetch them once:
 
 ```sh
 mkdir -p assets/fonts
-for f in beleren-b.ttf beleren-bsc.ttf mplantin.ttf mplantin-i.ttf gotham-medium.ttf; do
+for f in beleren-b.ttf beleren-bsc.ttf mplantin-i.ttf gotham-medium.ttf; do
   curl -s -o "assets/fonts/$f" "https://cardconjurer.app/fonts/$f"
 done
+curl -s -o assets/fonts/mplantin.ttf \
+  "https://github.com/AlexandreArpin/mtg-font/raw/refs/heads/master/fonts/Mplantin.ttf"
 ```
 
-Beleren Bold is the real card title font. MPlantin is the small italic line.
+The `mplantin.ttf` on cardconjurer.app has a broken glyph table, so Pillow cannot
+render it. The copy above works.
+
+Beleren Bold is the real card title font. MPlantin is the rules text; MPlantin
+Italic is the flavour line.
 Gotham Medium is the collector line.
 
 ## Commands
@@ -109,6 +197,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python scripts/fetch_variants.py --all --count 10 --wide   # pictures
 .venv/bin/python scripts/pick_images.py 8800                         # pick
 .venv/bin/python scripts/build_real_cards.py --all                   # build
+.venv/bin/python scripts/check_cards.py                              # check
 .venv/bin/python scripts/review_cards.py 8801                        # review
 .venv/bin/python scripts/studio.py 8800                               # one site
 .venv/bin/python scripts/impose.py                                   # print sheets
