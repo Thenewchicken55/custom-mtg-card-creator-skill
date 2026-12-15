@@ -3,6 +3,13 @@
 Tools that turn a deck list into print-ready custom Magic cards, where every card
 keeps its real frame, fonts and rules text and shows a picture from a show instead.
 
+Customize a card:
+<img width="2432" height="1324" alt="image" src="https://github.com/user-attachments/assets/75787f12-83b2-4f2d-921d-4346c85607c8" />
+
+Build a deck:
+<img width="2432" height="1324" alt="image" src="https://github.com/user-attachments/assets/ae8a6480-85fc-4149-8fcd-82fa029c85c5" />
+
+
 https://github.com/Thenewchicken55/custom-mtg-card-creator-skill
 
 Start with [SKILL.md](SKILL.md). Known problems and fixes are in [TODO.md](TODO.md).
